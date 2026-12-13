@@ -1,14 +1,40 @@
 import sqlite3
 import bcrypt
+import jwt
 from fastapi import FastAPI,HTTPException
 from pydantic import BaseModel, Field
 from database import get_connection,init_db
+from datetime import datetime,timedelta,timezone
 app = FastAPI()
 init_db()
+SECRET_KEY = "dev-secret-key-change-in-production"
+ALGORITHM = "HS256"
+class UserLogin(BaseModel):
+    username:str
+    password:str
+@app.post("/login")
+def login_user(user:UserLogin):
+    conn=get_connection()
+    row=conn.execute(
+        "SELECT id, username,password_hash FROM users WHERE username=?",
+        (user.username,),
+    ).fetchone()
+    conn.close()
+
+    if row is None or not bcrypt.checkpw(
+        user.password.encode("utf-8"),
+        row["password_hash"].encode("utf-8"),
+    ):
+        raise HTTPException(status_code=401,detail="Invalid username or password")
+    expire=datetime.now(timezone.utc)+ timedelta(minutes=30)
+    token_data = {"sub": row["username"], "user_id": row["id"], "exp": expire}
+    token = jwt.encode(token_data, SECRET_KEY, algorithm=ALGORITHM)
+    return {"access_token": token, "token_type": "bearer"}
 class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=20)
     password: str = Field(min_length=8)
     age     : int = Field(ge=18,le=100)
+
 
 @app.get("/")
 def home():
