@@ -1,7 +1,8 @@
 import sqlite3
 import bcrypt
 import jwt
-from fastapi import FastAPI,HTTPException
+from fastapi import FastAPI,HTTPException,Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 from database import get_connection,init_db
 from datetime import datetime,timedelta,timezone
@@ -71,3 +72,34 @@ def register_user(user: UserCreate):
     finally:
         conn.close()
     return{"message": "User saved securely", "username": user.username}
+security = HTTPBearer()
+
+
+def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        return payload
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+
+@app.get("/profile/{target_id}")
+def get_profile(target_id: int, current_user: dict = Depends(get_current_user)):
+    if current_user["user_id"] != target_id:
+        raise HTTPException(
+            status_code=403,
+        )
+    conn = get_connection()
+    row = conn.execute(
+        "SELECT id, username, age FROM users WHERE id = ?",
+        (target_id,),
+    ).fetchone()
+    conn.close()
+
+    if row is None:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return dict(row)
