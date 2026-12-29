@@ -8,7 +8,10 @@ from database import get_connection,init_db
 from datetime import datetime,timedelta,timezone
 app = FastAPI()
 init_db()
-SECRET_KEY = "dev-secret-key-change-in-production"
+import os 
+from dotenv import load_dotenv
+load_dotenv()
+SECRET_KEY =os.environ["SECRET_KEY"]
 ALGORITHM = "HS256"
 class UserLogin(BaseModel):
     username:str
