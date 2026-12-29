@@ -71,10 +71,10 @@ def register_user(user: UserCreate):
             (user.username, hashed, user.age),)
         conn.commit()
     except sqlite3.IntegrityError:
-        raise HTTPException(status_code=400,detail="Username already exists")
+        pass
     finally:
         conn.close()
-    return{"message": "User saved securely", "username": user.username}
+    return{"message": "Registration request received"}
 security = HTTPBearer()
 
 
