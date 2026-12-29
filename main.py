@@ -1,12 +1,19 @@
 import sqlite3
 import bcrypt
 import jwt
+from fastapi import Request
 from fastapi import FastAPI,HTTPException,Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 from pydantic import BaseModel, Field
 from database import get_connection,init_db
 from datetime import datetime,timedelta,timezone
 app = FastAPI()
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 init_db()
 import os 
 from dotenv import load_dotenv
@@ -17,7 +24,8 @@ class UserLogin(BaseModel):
     username:str
     password:str
 @app.post("/login")
-def login_user(user:UserLogin):
+@limiter.limit("5/minute")
+def login_user(request: Request, user: UserLogin):
     conn=get_connection()
     row=conn.execute(
         "SELECT id, username,password_hash FROM users WHERE username=?",
