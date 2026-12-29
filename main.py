@@ -20,6 +20,21 @@ from dotenv import load_dotenv
 load_dotenv()
 SECRET_KEY =os.environ["SECRET_KEY"]
 ALGORITHM = "HS256"
+
+security = HTTPBearer()
+
+
+def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        return payload
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+
 class UserLogin(BaseModel):
     username:str
     password:str
@@ -63,7 +78,7 @@ def get_user(user_id: int):
     return {"user_id": user_id, "role": "student"}
 
 @app.get("/users")
-def list_users():
+def list_users(current_user: dict = Depends(get_current_user)):
     conn = get_connection()
     rows = conn.execute("SELECT id, username, age FROM users").fetchall()
     conn.close()
@@ -83,19 +98,6 @@ def register_user(user: UserCreate):
     finally:
         conn.close()
     return{"message": "Registration request received"}
-security = HTTPBearer()
-
-
-def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    token = credentials.credentials
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        return payload
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=401, detail="Token expired")
-    except jwt.InvalidTokenError:
-        raise HTTPException(status_code=401, detail="Invalid token")
-
 
 @app.get("/profile/{target_id}")
 def get_profile(target_id: int, current_user: dict = Depends(get_current_user)):
